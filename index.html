@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AurumAI" />
+  <title>AurumAI — XAU/USD</title>
+  <style>
+    :root { --bg:#0b0c10; --card:#141720; --text:#f4f5f7; --muted:#9aa3b2; --gold:#e5b84b; --line:#252a38; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); padding:16px 16px 40px; }
+    .wrap { max-width:720px; margin:0 auto; }
+    h1 { font-size:22px; margin:0 0 4px; color:var(--gold); }
+    .sub { color:var(--muted); font-size:13px; margin:0 0 14px; }
+    .tabs { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:14px; }
+    .tab { padding:10px 6px; border:1px solid var(--line); background:var(--card); color:var(--muted); border-radius:10px; font-weight:600; font-size:13px; cursor:pointer; }
+    .tab.active { background:var(--gold); color:#111; border-color:var(--gold); }
+    .panel { display:none; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; }
+    .panel.active { display:block; }
+    .row { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:10px 0; }
+    label { font-size:14px; color:var(--muted); }
+    input[type="number"], input[type="range"] { accent-color:var(--gold); }
+    input[type="number"] { width:120px; padding:8px; border-radius:8px; border:1px solid var(--line); background:#0d1017; color:var(--text); font-size:15px; }
+    .kpi { font-size:28px; font-weight:700; color:var(--gold); margin:6px 0 12px; }
+    .grid { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; text-align:center; margin-top:12px; }
+    .box { background:#0d1017; border:1px solid var(--line); border-radius:8px; padding:8px 4px; font-size:12px; }
+    .box strong { display:block; font-size:13px; margin-top:2px; }
+    .pill { display:inline-block; font-size:11px; padding:3px 8px; border-radius:999px; background:rgba(229,184,75,.16); color:var(--gold); font-weight:700; }
+    .ev { border-top:1px solid var(--line); padding:10px 0; }
+    .ev:first-child { border-top:0; }
+    button.toggle { padding:8px 12px; border-radius:8px; border:1px solid var(--gold); background:transparent; color:var(--gold); font-weight:600; cursor:pointer; }
+    button.toggle.on { background:var(--gold); color:#111; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>AurumAI</h1>
+    <p class="sub">XAU/USD 6-Tier Hybrid Simulator · Baseline Dec 2026</p>
+
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="ensemble">Ensemble</button>
+      <button class="tab" data-tab="macro">Macro</button>
+      <button class="tab" data-tab="outlook">7D Outlook</button>
+      <button class="tab" data-tab="events">30D Events</button>
+    </div>
+
+    <section id="ensemble" class="panel active">
+      <div class="row">
+        <label for="spot">Spot Anchor (USD/oz)</label>
+        <input id="spot" type="number" step="0.01" value="3555.86" />
+      </div>
+      <div class="kpi" id="fairValue">$3,555.86</div>
+      <div class="grid" id="pivots"></div>
+    </section>
+
+    <section id="macro" class="panel">
+      <div class="row"><label>DXY Bias (-10 to +10)</label><input id="dxy" type="range" min="-10" max="10" value="0" /></div>
+      <div class="row"><label>Real Yields / TIPS (-10 to +10)</label><input id="tips" type="range" min="-10" max="10" value="0" /></div>
+      <div class="row"><label>Vol Regime (15 to 45)</label><input id="vol" type="range" min="15" max="45" value="29" /></div>
+    </section>
+
+    <section id="outlook" class="panel">
+      <div id="forecastList"></div>
+    </section>
+
+    <section id="events" class="panel">
+      <div class="row">
+        <span class="pill">±$200 TAIL MODE</span>
+        <button id="shockBtn" class="toggle" type="button">OFF</button>
+      </div>
+      <div id="shockBand" class="sub" style="margin-top:8px;"></div>
+      <div class="ev"><strong>Jan 8, 2027 — US NFP</strong> <span class="pill">200 USD TAIL</span><div class="sub">Jobs repricing & USD gap risk</div></div>
+      <div class="ev"><strong>Jan 13, 2027 — US CPI</strong> <span class="pill">200 USD TAIL</span><div class="sub">Core inflation & real-rate shock</div></div>
+      <div class="ev"><strong>Jan 27, 2027 — FOMC Decision</strong> <span class="pill">200 USD TAIL</span><div class="sub">Rate path & press conference tail</div></div>
+    </section>
+  </div>
+
+  <script>
+    const tabs = document.querySelectorAll('.tab');
+    const panels = document.querySelectorAll('.panel');
+    tabs.forEach(btn => btn.addEventListener('click', () => {
+      tabs.forEach(b => b.classList.remove('active'));
+      panels.forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    }));
+
+    const spotEl = document.getElementById('spot');
+    const dxyEl = document.getElementById('dxy');
+    const tipsEl = document.getElementById('tips');
+    const volEl = document.getElementById('vol');
+    const shockBtn = document.getElementById('shockBtn');
+    let shockOn = false;
+
+    shockBtn.addEventListener('click', () => {
+      shockOn = !shockOn;
+      shockBtn.textContent = shockOn ? 'ON' : 'OFF';
+      shockBtn.classList.toggle('on', shockOn);
+      render();
+    });
+
+    function render() {
+      const spot = parseFloat(spotEl.value) || 3555.86;
+      const bias = (-Number(dxyEl.value) * 4) + (-Number(tipsEl.value) * 5);
+      const vol = Number(volEl.value);
+      const anchor = spot + bias;
+      document.getElementById('fairValue').textContent = '$' + anchor.toFixed(2);
+
+      const spread = Math.max(18, vol * 1.4);
+      const lvls = [
+        ['S2', anchor - spread * 2],
+        ['S1', anchor - spread],
+        ['P',  anchor],
+        ['R1', anchor + spread],
+        ['R2', anchor + spread * 2]
+      ];
+      document.getElementById('pivots').innerHTML = lvls.map(([k, v]) =>
+        `<div class="box">${k}<strong>$${v.toFixed(0)}</strong></div>`
+      ).join('');
+
+      document.getElementById('forecastList').innerHTML = Array.from({length: 7}, (_, i) => {
+        const d = anchor + bias * 0.15 * (i + 1);
+        return `<div class="row"><span>Day +${i + 1}</span><strong>$${d.toFixed(2)}</strong></div>`;
+      }).join('');
+
+      document.getElementById('shockBand').textContent = shockOn
+        ? `Bear -$200: $${(spot - 200).toFixed(2)} · Bull +$200: $${(spot + 200).toFixed(2)}`
+        : 'Baseline mode active. Toggle ON to preview ±$200 tail targets.';
+    }
+
+    [spotEl, dxyEl, tipsEl, volEl].forEach(el => el.addEventListener('input', render));
+    render();
+  </script>
+</body>
+</html>
